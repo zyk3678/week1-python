@@ -2,5 +2,29 @@
   {
     "amount": 50.0,
     "category": "吃饭"
+  },
+  {
+    "amount": 50.0,
+    "category": "吃饭"
+  },
+  {
+    "amount": 8.0,
+    "category": "交通"
+  },
+  {
+    "amount": 39.0,
+    "category": "学习"
+  },
+  {
+    "amount": 800.0,
+    "category": "租房"
+  },
+  {
+    "amount": 60.0,
+    "category": "娱乐"
+  },
+  {
+    "amount": 90.0,
+    "category": "购物"
   }
 ]
