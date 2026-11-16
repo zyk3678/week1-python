@@ -25,6 +25,8 @@ def load():
     try:
         with open("账本.json", "r", encoding="utf-8") as f:
             records = json.load(f)
+
+
     except FileNotFoundError:
         return []
     return records
@@ -60,10 +62,12 @@ def ai_fenxi(records):
         "model": MODEL,
         "messages": [{"role": "user", "content": prompt}],
     }
-
-    resp= requests.post(url, headers=headers, json=data, timeout=60)
-    reply = resp.json()["choices"][0]["message"]["content"]
-    return reply
+    try:
+        resp= requests.post(url, headers=headers, json=data, timeout=60)
+        reply = resp.json()["choices"][0]["message"]["content"]
+        return reply.replace("**","")
+    except Exception as e:
+        return "分析失败：" + str(e)
 
 
 
@@ -85,6 +89,11 @@ while True:
             continue
 
         category=input("类别：")
+        category = input("类别：").strip()
+        if category=="":
+            print("类别不能为空，请重新选择")
+            continue
+
         app_record(records, amount, category)
         save(records)
         print("记好了")
@@ -99,7 +108,11 @@ while True:
             print("还没有账，先记一笔")
         else:
             print("AI 正在分析，请稍等...")            # 提醒：要等十几秒
-            print(ai_fenxi(records))                 # 调用函数，打印分析结果
+            result = ai_fenxi(records)
+            for line in result.split("\n"):  # 按换行切开，逐行打印
+                if line.strip() != "":  # 跳过空行
+                    print("  " + line)
+
 
     elif choice == "5":                              # ← 原来的 "4" 改成 "5"
         save(records)
