@@ -2,6 +2,7 @@ import json                                 # json 数据格式工具箱
 import datetime                             # datetime 日期工具箱
 import requests                             # requests 上网工具箱
 from config import API_KEY, BASE_URL, MODEL # 从 config.py 拿：密钥、网址、模型名
+CATEGORIES = ["吃饭", "交通", "购物", "学习", "娱乐", "租房", "其他"]
 
 
 def app_record(records, amount, category):
@@ -230,6 +231,9 @@ while True:
         if category == "":
             print("类别不能为空，请重新选择")
             continue
+        if category not in CATEGORIES:  # 不在白名单里
+            print("类别只能填：", "、".join(CATEGORIES))  # join 把列表连成文字
+            continue
 
         app_record(records, amount, category)
         save(records)
@@ -288,7 +292,7 @@ while True:
             amount = float(info["amount"])                   # 保险：确保是小数
             category = info["category"]
 
-            if category not in ["吃饭", "交通", "购物", "学习", "娱乐", "租房", "其他"]:
+            if category not in CATEGORIES:
                 category = "其他"                             # 不在白名单里就归"其他"
 
             print(f"解析结果：{category} {amount:.2f} 元")
