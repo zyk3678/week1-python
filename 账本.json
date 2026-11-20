@@ -26,5 +26,25 @@
   {
     "amount": 90.0,
     "category": "购物"
+  },
+  {
+    "amount": 7.0,
+    "category": "咖啡",
+    "date": "2026-11-20"
+  },
+  {
+    "amount": 16.0,
+    "category": "吃饭",
+    "date": "2026-11-20"
+  },
+  {
+    "amount": 2.0,
+    "category": "交通",
+    "date": "2026-11-20"
+  },
+  {
+    "amount": 100.0,
+    "category": "借人",
+    "date": "2026-11-20"
   }
 ]
