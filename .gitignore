@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 config.py
 报告_*.md
+向量.json
