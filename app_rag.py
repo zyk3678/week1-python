@@ -12,9 +12,10 @@ EMBED_URL = BASE_URL + "/embeddings"                   # 向量接口
 HEADERS = {"Authorization": "Bearer " + API_KEY}       # 信封：出示钥匙
 
 CACHE_FILE = "向量.json"                                # 向量缓存文件
-DOC_FILE = "README.md"                                  # 知识库文件
+DOC_FILE = "README.md"                                  # 默认知识库文件
+UPLOAD_FILE = "知识库_上传.md"                            # 上传后存这里
 BATCH_SIZE = 10                                         # v4 一次最多 10 段
-RECALL_N = 5                                            # 粗筛捞几块
+RECALL_N = 6                                            # 粗筛捞几块
 KEEP_N = 2                                              # 精排留几块
 
 
@@ -80,9 +81,21 @@ def ask_stream(prompt):
                 yield "text", delta["content"]
 
 
-def load_chunks():
+def save_upload(uploaded):
+    """把上传的文件存到硬盘；内容没变就不重写（否则缓存每次都要重算）"""
+    text = uploaded.getvalue().decode("utf-8")          # getvalue = 取得值（文件内容）
+    if os.path.exists(UPLOAD_FILE):                      # 已经有旧文件？
+        with open(UPLOAD_FILE, "r", encoding="utf-8") as f:
+            if f.read() == text:                         # 内容一模一样
+                return UPLOAD_FILE                       #   直接用，不重写
+    with open(UPLOAD_FILE, "w", encoding="utf-8") as f:  # 注意：和上面 if 左对齐
+        f.write(text)
+    return UPLOAD_FILE
+
+
+def load_chunks(path=DOC_FILE):
     """读文档 + 切块 + 过滤太短的块，返回文字块列表"""
-    with open(DOC_FILE, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8") as f:
         doc = f.read()
 
     sections = []
@@ -110,20 +123,20 @@ def load_chunks():
     return clean
 
 
-def get_vecs(sections):
+def get_vecs(sections,path=DOC_FILE):
     """拿向量：能用缓存就用缓存，否则现算并保存"""
     if os.path.exists(CACHE_FILE):
         with open(CACHE_FILE, "r", encoding="utf-8") as f:
             cache = json.load(f)
         count_ok = (cache["count"] == len(sections))
-        time_ok = (cache["mtime"] == os.path.getmtime(DOC_FILE))
+        time_ok = (cache["mtime"] == os.path.getmtime(path))
         if count_ok and time_ok:
             return cache["vecs"], True                  # True = 走了缓存
 
     vecs = embed(sections)
     cache = {
         "count": len(sections),
-        "mtime": os.path.getmtime(DOC_FILE),
+        "mtime": os.path.getmtime(path),
         "vecs": vecs,
     }
     with open(CACHE_FILE, "w", encoding="utf-8") as f:
@@ -185,9 +198,19 @@ def retrieve(question, sections, vecs):
 
 
 # ==================== 网页界面从这里开始 ====================
+with st.sidebar:
+    st.header("⚙️ 知识库设置")
+    uploaded=st.file_uploader("换一个知识库（.md / .txt）", type=["md", "txt"])
+    if uploaded is not None:                            # 用户传了文件
+        当前文件 = save_upload(uploaded)                 # 存到硬盘，拿到路径
+    else:                                               # 没传
+        当前文件 = DOC_FILE                              # 用默认的
+    st.caption(f"当前用的是：{当前文件}")
+    st.caption("不传就直接用默认的 README.md")
+
 st.title("📄 我的项目问答助手")                        # 大标题
 st.caption("知识库：README.md ｜ 两段式检索（向量粗筛 + AI 精排）")
-全部块 = load_chunks()                                  # 只读一次文件，后面复用
+全部块 = load_chunks(当前文件)                                  # 只读一次文件，后面复用
 st.caption(f"知识库共 {len(全部块)} 块资料")              # len = 长度（数几块）
 
 # ---- 抽屉：跨次保留的历史记录 ----
@@ -207,7 +230,7 @@ if st.button("提问"):                                   # 按钮：点了才�
         try:                                            # 检索阶段：网络/接口可能出错
             with st.spinner("正在检索资料..."):           # 没有字可显示，只能转圈
                 sections = 全部块                        # 复用上面读好的块
-                vecs, from_cache = get_vecs(sections)   # 2. 拿向量
+                vecs, from_cache = get_vecs(sections,当前文件)   # 2. 拿向量
                 picked, top, pick_info = retrieve(question, sections, vecs)   # 3. 检索
 
                 chunks = []
