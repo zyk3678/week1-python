@@ -80,6 +80,32 @@ def ask_stream(prompt):
             if delta.get("content"):
                 yield "text", delta["content"]
 
+def rewrite_question(history, question):
+    """把追问改写成能单独检索的完整问题（多轮对话的关键一步）"""
+    if len(history) == 0:                       # 第一句话，没有上下文，不用改
+        return question
+
+    最近 = history[-4:]                          # 只带最近 4 条（两轮），省 token
+    历史文字 = ""
+    for m in 最近:                               # m = message（一条消息）
+        谁 = "用户" if m["role"] == "user" else "助手"
+        历史文字 = 历史文字 + 谁 + "：" + m["content"] + "\n"
+
+    提示词 = (
+        "下面是对话历史，以及用户的新问题。\n"
+        "新问题可能很短（比如「那 E01 呢」「它要断电吗」），单看不知道在问什么。\n"
+        "请把它改写成一句不依赖上下文、能单独用来检索资料的完整问题。\n"
+        "只输出改写后的那一句话，不要解释，不要加引号。\n\n"
+        "【对话历史】\n" + 历史文字 + "\n"
+        "【新问题】\n" + question
+    )
+    try:
+        改后 = ask(提示词).strip()               # strip = 去掉首尾空白
+        return 改后 if 改后 != "" else question   # 改空了就退回原问题
+    except Exception:                            # 改写失败别让整个提问崩掉
+        return question
+
+
 
 def save_upload(uploaded):
     """把上传的文件存到硬盘；内容没变就不重写（否则缓存每次都要重算）"""
@@ -208,6 +234,11 @@ with st.sidebar:
     st.caption(f"当前用的是：{当前文件}")
     st.caption("不传就直接用默认的 README.md")
 
+    st.divider()                                    # 分隔线
+    if st.button("🔄 新对话"):                       # 清空多轮记忆
+        st.session_state.对话 = []
+        st.rerun()                                  # 马上重跑，让页面反映新状态
+
 st.title("📄 我的项目问答助手")                        # 大标题
 st.caption("知识库：README.md ｜ 两段式检索（向量粗筛 + AI 精排）")
 全部块 = load_chunks(当前文件)                                  # 只读一次文件，后面复用
@@ -216,6 +247,9 @@ st.caption(f"知识库共 {len(全部块)} 块资料")              # len = 长�
 # ---- 抽屉：跨次保留的历史记录 ----
 if "history" not in st.session_state:                   # 第一次打开，抽屉里还没这个格子
     st.session_state.history = []                       # 放一个空列表进去
+
+if "对话" not in st.session_state:                       # 多轮对话的记忆
+    st.session_state.对话 = []
 
 question = st.text_input(                               # 输入框
     "你想问什么？",                                      # 输入框上方的标签
@@ -231,17 +265,29 @@ if st.button("提问"):                                   # 按钮：点了才�
             with st.spinner("正在检索资料..."):           # 没有字可显示，只能转圈
                 sections = 全部块                        # 复用上面读好的块
                 vecs, from_cache = get_vecs(sections,当前文件)   # 2. 拿向量
-                picked, top, pick_info = retrieve(question, sections, vecs)   # 3. 检索
+                检索问题 = rewrite_question(st.session_state.对话, question)
+                picked, top, pick_info = retrieve(检索问题, sections, vecs)  # 3. 检索
 
                 chunks = []
                 for i in picked:
                     chunks.append(sections[i])
                 context = "\n\n".join(chunks)           # 4. 拼资料
 
-                answer_prompt = f"""请只根据下面的资料回答问题。资料里没有的，就说"资料里没提到"，不要自己编。
+                # 把最近两轮对话拼成一段文字（给 AI 看，只用来理解指代）
+                最近对话 = st.session_state.对话[-4:]
+                历史段 = ""
+                for m in 最近对话:
+                    谁 = "用户" if m["role"] == "user" else "助手"
+                    历史段 = 历史段 + 谁 + "：" + m["content"] + "\n"
+
+                answer_prompt = f"""请只根据【资料】回答问题。资料里没有的，就说"资料里没提到"，不要自己编。
+【对话历史】只用来理解"它""那"指的是什么，**不能当依据**；答案必须来自【资料】。
 
 【资料】
 {context}
+
+【对话历史】
+{历史段}
 
 【问题】
 {question}"""
@@ -284,6 +330,9 @@ if st.button("提问"):                                   # 按钮：点了才�
             "from_cache": from_cache,                   # 这次向量是否来自缓存
             "n_chunks": len(sections),                  # 一共多少块
         }
+        # 把这一轮存进对话记忆（助手的话截断 200 字，省 token）
+        st.session_state.对话.append({"role": "user", "content": question})
+        st.session_state.对话.append({"role": "assistant", "content": answer_text[:200]})
         st.session_state.history.insert(0, record)      # 插到最前面（最新的在最上面）
         st.rerun()                                      # 立刻重跑一次：让下面的历史区统一画出来
 
