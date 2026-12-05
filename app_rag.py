@@ -17,6 +17,7 @@ UPLOAD_FILE = "知识库_上传.md"                            # 上传后存这
 BATCH_SIZE = 10                                         # v4 一次最多 10 段
 RECALL_N = 6                                            # 粗筛捞几块
 KEEP_N = 2                                              # 精排留几块
+MIN_SCORE = 0.40                    # 相似度低于这个值，就认定知识库里没有
 
 
 def embed(texts):
@@ -188,6 +189,8 @@ def retrieve(question, sections, vecs):
         pairs.append((cos(qv, vecs[i]), i))             # 元组：(分数, 块编号)
     pairs.sort(reverse=True)                            # 从高分到低分
     top = pairs[:RECALL_N]                              # 第一段：粗筛
+    if top[0][0] < MIN_SCORE:  # 最高分都太低 → 库里没有
+        return [], top, "分数太低，跳过精排"
 
     candidates = []
     for k in range(len(top)):
@@ -268,10 +271,14 @@ if st.button("提问"):                                   # 按钮：点了才�
                 检索问题 = rewrite_question(st.session_state.对话, question)
                 picked, top, pick_info = retrieve(检索问题, sections, vecs)  # 3. 检索
 
+                if len(picked) == 0:                     # 库里没有相关资料
+                    st.warning(f"知识库里没有这个问题的资料（最高相似度 {top[0][0]:.2f}，低于阈值 {MIN_SCORE}）。换个问法，或者上传对应的文档。")
+                    st.stop()                            # 不调 AI，省时间省钱
+
                 chunks = []
-                for i in picked:
-                    chunks.append(sections[i])
-                context = "\n\n".join(chunks)           # 4. 拼资料
+                for 序号, i in enumerate(picked, start=1):  # 序号从 1 开始
+                    chunks.append(f"[{序号}] " + sections[i])
+                context = "\n\n".join(chunks)  # 4. 拼资料
 
                 # 把最近两轮对话拼成一段文字（给 AI 看，只用来理解指代）
                 最近对话 = st.session_state.对话[-4:]
@@ -289,6 +296,8 @@ if st.button("提问"):                                   # 按钮：点了才�
 【对话历史】
 {历史段}
 
+【标注要求】答案里每条信息后面用方括号标出它来自第几块，例如"先断电等 5 分钟[1]"。只能标 [1] 到 [{len(picked)}] 之间的编号。
+
 【问题】
 {question}"""
         except Exception as e:                          # 网络断了、接口报错
@@ -297,6 +306,7 @@ if st.button("提问"):                                   # 按钮：点了才�
 
         st.markdown(f"### 🙋 {question}")                # 问题先显示
         思考坑 = st.empty()                               # 占位符：思考区
+
         答案坑 = st.empty()                               # 占位符：回答区
         思考 = ""                                         # 攒思考文字
         answer_text = ""                                  # 攒回答文字
@@ -313,6 +323,11 @@ if st.button("提问"):                                   # 按钮：点了才�
             st.error(f"回答中途出错：{e}（已显示的部分保留）")
 
         思考坑.empty()                                    # 答完了，擦掉思考区
+        # 在答案下方列出每块资料的编号和标题（出处）
+        出处 = ""
+        for 序号, i in enumerate(picked, start=1):
+            出处 = 出处 + f"[{序号}] " + title_of(sections[i]).lstrip("# ") + "\n"
+        答案坑.markdown(answer_text + "\n\n---\n**📎 依据：**\n" + 出处)
 
         if answer_text.strip() == "":                   # 兜底：一个字都没回来
             answer_text = "（这次没有生成回答，请重试）"
@@ -349,6 +364,10 @@ else:
     for item in st.session_state.history:               # 一条一条画出来
         st.markdown(f"### 🙋 {item['q']}")               # 问题当小标题
         st.markdown(item["a"])                          # 回答
+        出处 = ""  # 拼出处那一行
+        for 序号, i in enumerate(item["picked"], start=1):
+            出处 = 出处 + f"[{序号}] " + title_of(item["sections"][i]).lstrip("# ") + "  "
+        st.caption("📎 依据：" + 出处)  # caption = 灰色小字
 
         if item["from_cache"]:
             cache_text = "向量来自缓存（0 token）"
