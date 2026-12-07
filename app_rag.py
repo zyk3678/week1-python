@@ -12,7 +12,7 @@ EMBED_URL = BASE_URL + "/embeddings"                   # 向量接口
 HEADERS = {"Authorization": "Bearer " + API_KEY}       # 信封：出示钥匙
 
 CACHE_FILE = "向量.json"                                # 向量缓存文件
-DOC_FILE = "README.md"                                  # 默认知识库文件
+DOC_FILE = "知识库_默认.md"                              # 默认知识库文件（独立于 README）
 UPLOAD_FILE = "知识库_上传.md"                            # 上传后存这里
 BATCH_SIZE = 10                                         # v4 一次最多 10 段
 RECALL_N = 6                                            # 粗筛捞几块
@@ -235,7 +235,7 @@ with st.sidebar:
     else:                                               # 没传
         当前文件 = DOC_FILE                              # 用默认的
     st.caption(f"当前用的是：{当前文件}")
-    st.caption("不传就直接用默认的 README.md")
+    st.caption("不传就直接用默认的知识库_默认.md")
 
     st.divider()                                    # 分隔线
     if st.button("🔄 新对话"):                       # 清空多轮记忆
@@ -243,7 +243,7 @@ with st.sidebar:
         st.rerun()                                  # 马上重跑，让页面反映新状态
 
 st.title("📄 我的项目问答助手")                        # 大标题
-st.caption("知识库：README.md ｜ 两段式检索（向量粗筛 + AI 精排）")
+st.caption("知识库：知识库_默认.md ｜ 两段式检索（向量粗筛 + AI 精排）")
 全部块 = load_chunks(当前文件)                                  # 只读一次文件，后面复用
 st.caption(f"知识库共 {len(全部块)} 块资料")              # len = 长度（数几块）
 
