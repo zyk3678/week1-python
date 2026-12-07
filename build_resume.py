@@ -76,7 +76,7 @@ def 圆点(文字, 粗体前缀=None):
   粗体前缀="大模型应用：")
 圆点("分块、向量化（text-embedding-v4，1024 维）、余弦粗筛 + 大模型精排、向量缓存、追问改写、拒答阈值、出处标注",
   粗体前缀="RAG 检索增强：")
-圆点("表单、指标卡、图表、文件上传、会话状态（st.session_state）", 粗体前缀="Web 界面：Streamlit（")
+圆点("表单、指标卡、图表、文件上传、会话状态（st.session_state））", 粗体前缀="Web 界面：Streamlit（")
 圆点("Git（commit / push / tag）、PyCharm、Markdown、命令行　｜　在学：SQL、FastAPI", 粗体前缀="工具：")
 
 # ===== 二、项目经历 =====
