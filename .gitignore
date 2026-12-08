@@ -12,3 +12,5 @@ config.py
 简历.docx
 简历.pdf
 简历_个人信息.py
+账本.db
+*.db
