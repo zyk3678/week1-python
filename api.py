@@ -28,8 +28,11 @@ class 提问(BaseModel):
 def 问答(请求: 提问):
     问题 = 请求.question
     开始 = time.time()
+    try:
 
-    picked, top, info = retrieve(问题, 块, 向量)     # 两段式检索
+        picked, top, info = retrieve(问题, 块, 向量, 请求.top_k)     # 两段式检索
+    except Exception as e:
+        return {"question": 问题, "error": f"检索失败：{e}", "elapsed": round(time.time() - 开始, 2)}
 
     if len(picked) == 0:                                     # 库里没资料，直接回
         return {
@@ -56,14 +59,17 @@ def 问答(请求: 提问):
 【问题】
 {问题}"""
 
-    答案 = ask(提示词)
+    try:
+        答案 = ask(提示词)
+    except Exception as e:
+        return {"question": 问题,"error": f"AI 调用失败：{e}" , "elapsed": round(time.time() - 开始, 2)}
+
 
     return {
-        "question": 问题,
-        "answer": 答案,
-        "sources": 依据,
-        "score": round(top[0][0], 4),
-        "elapsed": round(time.time() - 开始, 2),
-    }
-if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    "question": 问题,
+    "answer": 答案,
+    "sources": 依据,
+    "score": round(top[0][0], 4),
+    "elapsed": round(time.time() - 开始, 2),
+}
+if __name__ == "__main__":uvicorn.run(app, host="127.0.0.1", port=8000)

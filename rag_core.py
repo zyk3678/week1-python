@@ -183,7 +183,7 @@ def title_of(section):
     return title
 
 
-def retrieve(question, sections, vecs):
+def retrieve(question, sections, vecs, keep_n=KEEP_N):
     """两段式检索：向量粗筛 + AI 精排，返回 (挑中的块编号, 粗筛前N名, 精排原始回答)"""
     qv = embed([question])[0]                           # 问题变向量（拆箱取唯一一个）
 
@@ -208,7 +208,7 @@ def retrieve(question, sections, vecs):
 【问题】
 {question}
 
-请只回答与这个问题最相关的 {KEEP_N} 段资料编号，用英文逗号隔开，例如：1,4
+请只回答与这个问题最相关的 {keep_n} 段资料编号，用英文逗号隔开，例如：1,4
 只输出编号，不要解释，不要输出别的字。"""
 
     raw = ask(pick_prompt).replace("，", ",")           # 第二段：AI 精排
@@ -220,7 +220,7 @@ def retrieve(question, sections, vecs):
             n = int(part)
             if 1 <= n <= len(top):                      # 编号在范围内
                 picked.append(top[n - 1][1])            # 第 n 段 → top 里第 n-1 项
-    picked = picked[:KEEP_N]                            # 多的砍掉
+    picked = picked[:keep_n]                            # 多的砍掉
 
     if len(picked) == 0:                                # 兜底：AI 不按格式回
         picked = [top[0][1], top[1][1]]
