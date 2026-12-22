@@ -179,3 +179,7 @@ answer_prompt = f"""请只根据下面的资料回答问题。资料里没有的
 print()
 print("【AI 回答】")
 print(ask(answer_prompt))
+
+#
+#
+PowerShell
